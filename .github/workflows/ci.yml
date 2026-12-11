@@ -68,7 +68,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip zip
       - name: Cache ps5-payload-sdk
         id: sdk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.shvi/ps5-payload-sdk
           key: ps5-payload-sdk-${{ env.PS5_PAYLOAD_SDK_VERSION }}
