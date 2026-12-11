@@ -93,7 +93,7 @@ jobs:
         run: bash tools/release/package.sh --version "$(tr -d '[:space:]' < version.txt)" --elfs build/ps5 --out dist
       - name: Mod author's path (engine SDK + PS5 add-on -> a `shvi new` project, ps5 and sim)
         run: bash tools/release/test-sdk-addon.sh dist/shvi-sdk-ps5-*.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ps5-elfs
           path: build/ps5/*.elf
