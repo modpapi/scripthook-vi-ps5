@@ -1,0 +1,17 @@
+# Keeps the engine (vendor/scripthook-vi) and the workflow actions current. An engine bump is titled
+# "fix(engine): ..." so that merging it cuts a PS5 patch release built on the new engine.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: fix(engine)
+    labels: [engine]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci

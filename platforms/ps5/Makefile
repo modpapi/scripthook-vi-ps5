@@ -19,6 +19,8 @@ pytest:
 
 # Host-side C unit tests for the payload's pure logic (no PS5 deps).
 CTESTFLAGS := -Wall -Wextra -O2
+# The portable engine (engine/draw.h, ...) is in the main repository: the vendor/scripthook-vi submodule.
+SHVI_SRC ?= ../../vendor/scripthook-vi/src
 ctest: build/test_proc build/test_profile build/test_detour build/test_elfmap build/test_native_call \
        build/test_scan build/test_scaleform build/test_flip
 	./build/test_proc
@@ -71,7 +73,7 @@ build/test_flip: ../../tests/ps5/flip_tests.c runtime/flip.c runtime/flip.h runt
 # PS5-only and compiled out here, so only the portable translation is linked.
 build/test_scaleform: ../../tests/ps5/scaleform_tests.cpp runtime/draw_scaleform.cpp runtime/draw_scaleform.h
 	mkdir -p build
-	$(CXX) -std=c++20 $(CTESTFLAGS) -Iruntime -I../../src -o $@ \
+	$(CXX) -std=c++20 $(CTESTFLAGS) -Iruntime -I$(SHVI_SRC) -o $@ \
 	    ../../tests/ps5/scaleform_tests.cpp runtime/draw_scaleform.cpp
 
 payload:

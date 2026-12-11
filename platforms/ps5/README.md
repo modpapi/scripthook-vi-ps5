@@ -1,7 +1,7 @@
 # ScriptHook VI on PS5
 
 This is the PS5 platform of the ScriptHook VI engine. Use story mode only. Stay offline. Keep the console off PSN.
-This platform came from the old `scripthook-vi-ps5` repository (history up to `15420bf`). The design notes are in
+This platform lives in [modpapi/scripthook-vi-ps5](https://github.com/modpapi/scripthook-vi-ps5) and builds on the engine in `vendor/scripthook-vi`. The design notes are in
 [`docs/ps5/`](../../docs/ps5/). This platform uses only open-source homebrew tools. It uses no Sony SDK material. It shares no proprietary files.
 
 > This is a research and education project. It uses reverse engineering. It shares no
@@ -11,14 +11,14 @@ This platform came from the old `scripthook-vi-ps5` repository (history up to `1
 
 | Path | What |
 |---|---|
-| `runtime/` | The PS5 runtime. It holds the portable engine (`src/engine`), the log, the pad mapping, and the lifecycle. `shvi_add_mod` links it with one mod into `<mod>.elf` |
+| `runtime/` | The PS5 runtime. It links the portable engine (`vendor/scripthook-vi/src/engine`), the log, the pad mapping, and the lifecycle. `shvi_add_mod` links it with one mod into `<mod>.elf` |
 | `runtime/runtime_main.cpp` | The standalone entry of the image. It runs the **dry run**: a mod in its own process, with no game |
 | `runtime/draw.cpp` | The menu renderer. It answers `UI_DRAW_RECT`, `UI_DRAW_TEXT`, and `UI_DISABLE_MENU_CONTROLS` (the names that `shvi/vi_ui.hpp` calls). It sends each frame to the flip thread. It draws the frame on the CPU (`shvi_ps5_runtime_draw`) |
-| `runtime/menu_font.inc` | The generated glyph table (DroidSans and Roboto Medium, 32 px, 4-bit). `tools/fontbake` makes it |
+| `runtime/menu_font.inc` | The generated glyph table (DroidSans and Roboto Medium, 32 px, 4-bit). `vendor/scripthook-vi/tools/fontbake` makes it |
 | `runtime/pad_map.c` | DualSense buttons to SHVI key codes (L1+R3 = F4, d-pad = arrows, Cross = Return, Circle = Back) |
 | `payload/` | `shvi_loader.elf`. You send it to the ELF loader. It finds the game, runs code inside the game, and lists mod images |
 | `tools/self2elf.py` | It converts a decrypted fake-signed SELF (your own dump) into a plain ELF. You use the ELF for offline analysis |
-| `tests/` | Host tests: `test_self2elf.py` and `test_proc.c` (`make test`) |
+| `tests/` | Host tests: `test_self2elf.py` and `test_proc.c` (`make test`); the rest are in `tests/ps5/` (`ctest`, see the top-level README) |
 | `work/` | Game-derived files. Git ignores them. You never commit or share them |
 
 ## Build
@@ -28,7 +28,7 @@ This platform came from the old `scripthook-vi-ps5` repository (history up to `1
 shvi build --target ps5
 # Or use plain CMake in this repo. This builds the samples as PS5 images and shvi_loader.elf.
 cmake -S . -B build/ps5 -DCMAKE_TOOLCHAIN_FILE=sdk/cmake/toolchains/ps5.cmake && cmake --build build/ps5
-make -C platforms/ps5 test        # host tests (python + C)
+make -C platforms/ps5 test        # host tests (python + C); or: cmake -S . -B build/host && ctest --test-dir build/host
 ```
 
 Toolchain: [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) v0.50 (GPLv3, John Törnblom), clang-18,
@@ -59,7 +59,7 @@ runtime draws itself:
 
 1. Mods lay out the menu with `shvi::ui`. They submit it through `shvi::vi::EngineBackend`. This is the same code as on
    Windows. The runtime's native backend (`draw.cpp`, `DrawNatives`) catches the three `UI_*` names. It hands them to
-   the shared draw layer (`src/engine/draw.h`, the same list that Windows uses). Other hashes go on to the native table.
+   the shared draw layer (`vendor/scripthook-vi/src/engine/draw.h`, the same list that Windows uses). Other hashes go on to the native table.
    The PS5's `draw::Platform` is `PadClaim`. `UI_DISABLE_MENU_CONTROLS` reaches it.
 2. `shvi_ps5_runtime_frame` publishes the frame's items. It clears them when the online guard latches.
    Use `shvi_ps5_runtime_frame_at(frame_id)` for a hook that fires more than once per frame. A PS4 menu does the same.

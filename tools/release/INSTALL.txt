@@ -1,0 +1,27 @@
+ScriptHook VI for PS5 @VERSION@ (engine @ENGINE@) - install
+==========================================================
+
+Story mode only. Stay offline. You need your own legal copy of the game.
+Jailbroken PS5 with an ELF loader listening on port 9021 (elfldr), FTP server on port 2121, game 01.002.001.
+Full guide: https://github.com/modpapi/scripthook-vi-ps5#install
+
+With the shvi CLI (https://shvi.lol)
+-----------------------------------
+  shvi install --layer ps5 --host <ps5-ip> --mod trainer
+
+By hand
+-------
+1. FTP one mod image (for example mods/trainer.elf) to /data/shvi/mods/. Keep only one .elf there.
+2. Start GTA VI in story mode, offline.
+3. Send ScriptHookVI.elf to the ELF loader:  nc -q0 <ps5-ip> 9021 < ScriptHookVI.elf
+   Send it once per game start.
+4. L1+R3 opens the menu.
+
+What is in this zip
+-------------------
+  ScriptHookVI.elf   the loader: finds the game, maps the mod image, starts the runtime, installs hooks
+  mods/*.elf         sample mods (trainer, menu_demo, hello_engine), each a self-contained image
+
+Uninstall: delete /data/shvi/ on the console and restart the game.
+
+Licence: GPL-3.0-or-later (LICENSE.txt).
