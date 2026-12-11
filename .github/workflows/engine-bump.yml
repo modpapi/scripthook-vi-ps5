@@ -7,8 +7,8 @@
 #   new plugin ABI major            feat(engine)!: build on engine vX.Y.Z    -> PS5 breaking release
 #
 # Runs every six hours and by hand; the engine's release workflow may also send a repository_dispatch
-# (type engine-release). With the RELEASE_PLEASE_TOKEN secret the PR runs ci.yml; a PR opened with the default
-# token does not, so close and reopen it to start the checks.
+# (type engine-release). A PR opened with the default token starts no workflows, so without the
+# RELEASE_PLEASE_TOKEN secret the script starts ci.yml and pr-title.yml on the PR's branch itself.
 name: engine-bump
 
 on:
@@ -21,6 +21,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: engine-bump
@@ -40,4 +41,5 @@ jobs:
       - name: Open a PR when the engine has a newer release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          START_CHECKS: ${{ secrets.RELEASE_PLEASE_TOKEN == '' && '1' || '' }}
         run: bash tools/release/engine-bump.sh

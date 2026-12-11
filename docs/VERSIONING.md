@@ -70,5 +70,7 @@ Scopes: `loader` (platforms/ps5/payload), `runtime` (platforms/ps5/runtime), `sd
 Pushing a `v*` tag by hand, or running `release` from the Actions tab, publishes (or re-publishes) the version
 in the tree.
 
-Repository settings: Actions must be allowed to create pull requests. An optional `RELEASE_PLEASE_TOKEN` secret
-(fine-grained PAT, contents + pull requests write) makes the release PR run the CI checks too.
+Repository settings: Actions must be allowed to create pull requests. A PR opened by a workflow with the default
+token starts no workflows, so the `release` and `engine-bump` workflows start `ci` and `pr-title` on the PR's
+branch themselves; the required checks then appear on the PR. With a `RELEASE_PLEASE_TOKEN` secret (fine-grained
+PAT, contents + pull requests write) the PRs are opened with it and the checks start the usual way.
