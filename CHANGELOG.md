@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/modpapi/scripthook-vi-ps5/compare/v0.1.0...v0.1.1) (2026-12-11)
+
+
+### Fixes
+
+* **engine:** build on engine v0.3.1 and pin only engine release tags ([#7](https://github.com/modpapi/scripthook-vi-ps5/issues/7)) ([68b0eea](https://github.com/modpapi/scripthook-vi-ps5/commit/68b0eead844e4d27114fd7d64ab02f87e2dd3d7f))
+
 ## [0.1.0](https://github.com/modpapi/scripthook-vi-ps5/releases/tag/v0.1.0) (2026-12-11)
 
 First release from this repository. The PS5 port moved here from
