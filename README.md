@@ -151,10 +151,12 @@ Releases are automatic. PR titles are [Conventional Commits](https://www.convent
 it publishes the release: `scripthook-vi-<v>-ps5.zip`, `shvi-sdk-ps5-<v>.tar.gz`/`.zip`, the loader ELFs and
 `SHA256SUMS.txt`. See [docs/VERSIONING.md](docs/VERSIONING.md).
 
-The engine is pinned by the `vendor/scripthook-vi` submodule. Dependabot opens a `fix(engine): bump
-vendor/scripthook-vi ...` PR when the engine's `main` moves, so CI checks the PS5 build against it and merging
-it leads to a PS5 release on the new engine. A change that affects both repositories goes into the engine first;
-the PS5 side follows with the submodule bump.
+The engine is pinned by the `vendor/scripthook-vi` submodule, and the pin is always an engine release tag: CI
+refuses a commit between releases. When the engine publishes a release, `engine-bump.yml` opens a
+`fix(engine): build on engine vX.Y.Z` PR (`feat(engine)` for an engine minor release), so CI checks the PS5 build
+against it and merging it leads to a PS5 release on the new engine. A change that affects both repositories goes
+into the engine first and is released there; the PS5 side follows in the bump PR. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Purpose and rules
 

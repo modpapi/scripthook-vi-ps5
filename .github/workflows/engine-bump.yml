@@ -1,0 +1,43 @@
+# Keeps vendor/scripthook-vi on the newest engine release. When modpapi/scripthook-vi has a release newer than
+# the one the submodule points at, this opens one PR that moves the submodule to that release's tag.
+#
+# The PR title says how far the PS5 version moves when it is merged (docs/VERSIONING.md):
+#   engine patch release            fix(engine): build on engine vX.Y.Z      -> PS5 patch release
+#   engine minor or major release   feat(engine): build on engine vX.Y.Z     -> PS5 minor release
+#   new plugin ABI major            feat(engine)!: build on engine vX.Y.Z    -> PS5 breaking release
+#
+# Runs every six hours and by hand; the engine's release workflow may also send a repository_dispatch
+# (type engine-release). With the RELEASE_PLEASE_TOKEN secret the PR runs ci.yml; a PR opened with the default
+# token does not, so close and reopen it to start the checks.
+name: engine-bump
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [engine-release]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: engine-bump
+  cancel-in-progress: false
+
+env:
+  ENGINE_REPO: modpapi/scripthook-vi
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+      - name: Open a PR when the engine has a newer release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+        run: bash tools/release/engine-bump.sh

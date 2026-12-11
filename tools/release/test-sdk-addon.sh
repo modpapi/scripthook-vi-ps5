@@ -11,7 +11,7 @@ ADDON="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 
-ENGINE="$(tr -d '[:space:]' < "$ROOT/vendor/scripthook-vi/version.txt")"
+ENGINE="$(bash "$ROOT/tools/release/engine-version.sh")"
 bun "$ROOT/vendor/scripthook-vi/tools/release/package-sdk.ts" --out "$W/dist" >/dev/null
 SDK="$W/sdk"
 mkdir -p "$SDK"

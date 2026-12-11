@@ -25,7 +25,7 @@ done
 for f in ScriptHookVI.elf shvi_loader.elf; do
   [ -f "$ELFS/$f" ] || { echo "$ELFS/$f missing (build with the ps5 toolchain first)" >&2; exit 1; }
 done
-ENGINE="$(tr -d '[:space:]' < "$ROOT/vendor/scripthook-vi/version.txt")"
+ENGINE="$(bash "$ROOT/tools/release/engine-version.sh")"
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

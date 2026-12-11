@@ -1,14 +1,8 @@
-# Keeps the engine (vendor/scripthook-vi) and the workflow actions current. An engine bump is titled
-# "fix(engine): ..." so that merging it cuts a PS5 patch release built on the new engine.
+# Keeps the workflow actions current. The engine (vendor/scripthook-vi) is not updated here: Dependabot follows
+# the engine's main branch, and the submodule must only ever point at an engine release tag. See
+# .github/workflows/engine-bump.yml.
 version: 2
 updates:
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: daily
-    commit-message:
-      prefix: fix(engine)
-    labels: [engine]
   - package-ecosystem: github-actions
     directory: /
     schedule:
