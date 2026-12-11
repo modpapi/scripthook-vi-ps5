@@ -1,0 +1,13 @@
+{
+  "_about": "The GTA VI builds ScriptHook VI for PS5 knows. id = <platform>-<title version>, the name used in issues, release notes, the shvi CLI and plugin manifests; the title version is the one the console shows for the game. status: supported = mods run and releases are tested on it; experimental = it starts but is not fully checked; dropped = no longer supported. since = the first PS5 release that had the build. There is no fingerprint field yet: nothing in the loader reads the title version. tools/release/release-manifest.ts --check validates this file. See docs/VERSIONING.md.",
+  "schema": 1,
+  "builds": [
+    {
+      "id": "ps5-01.002.001",
+      "platform": "ps5",
+      "title_version": "01.002.001",
+      "status": "supported",
+      "since": "0.1.0"
+    }
+  ]
+}

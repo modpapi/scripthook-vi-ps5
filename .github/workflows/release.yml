@@ -14,6 +14,7 @@
 #   shvi-sdk-ps5-<v>.tar.gz / .zip  mod authors: the PS5 add-on, unpacked over shvi-sdk-<engine>
 #   ScriptHookVI.elf, shvi_loader.elf
 #   SHA256SUMS.txt
+#   shvi-release.json               for tools: the engine release, plugin ABI, game builds and asset hashes
 name: release
 
 on:
@@ -94,6 +95,11 @@ jobs:
           cd dist
           sha256sum scripthook-vi-*-ps5.zip shvi-sdk-ps5-*.tar.gz shvi-sdk-ps5-*.zip ScriptHookVI.elf shvi_loader.elf > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - uses: oven-sh/setup-bun@v2
+      - name: Release manifest
+        run: |
+          bun tools/release/release-manifest.ts --version "$VERSION" --dist dist
+          cat dist/shvi-release.json
       - name: Release notes from CHANGELOG.md
         run: |
           engine="$(bash tools/release/engine-version.sh)"
@@ -132,6 +138,7 @@ jobs:
             dist/ScriptHookVI.elf
             dist/shvi_loader.elf
             dist/SHA256SUMS.txt
+            dist/shvi-release.json
             notes.md
           if-no-files-found: error
 
@@ -155,7 +162,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(dist/scripthook-vi-*-ps5.zip dist/shvi-sdk-ps5-*.tar.gz dist/shvi-sdk-ps5-*.zip
-                 dist/ScriptHookVI.elf dist/shvi_loader.elf dist/SHA256SUMS.txt)
+                 dist/ScriptHookVI.elf dist/shvi_loader.elf dist/SHA256SUMS.txt dist/shvi-release.json)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
             gh release edit "$TAG" --notes-file notes.md
