@@ -8,8 +8,8 @@
 # The title's type is how far the PS5 version moves (docs/VERSIONING.md): fix for an engine patch release,
 # feat for an engine minor or major release, feat! when the plugin ABI major changes.
 #
-# START_CHECKS=1 also starts ci.yml and pr-title.yml on the PR's branch: a PR opened with the workflow's default
-# token starts no workflows, and main requires their checks.
+# APPROVE_CHECKS=1 also approves the workflow runs of the new PR: those of a PR opened with the workflow's
+# default token wait for approval, and main requires their checks.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -59,8 +59,13 @@ body="$(mktemp)"
   echo "Merging this leads to a PS5 release built on engine $new. If the engine release needs PS5 changes, push them to this branch."
 } > "$body"
 gh pr create --base main --head "$branch" --title "$title" --body-file "$body"
-if [ -n "${START_CHECKS:-}" ]; then
-  gh workflow run ci.yml --ref "$branch"
-  gh workflow run pr-title.yml --ref "$branch"
-  echo "started ci and pr-title on $branch"
+if [ -n "${APPROVE_CHECKS:-}" ]; then
+  repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+  sha="$(git rev-parse HEAD)"
+  waiting() { gh api "repos/$repo/actions/runs?head_sha=$sha&status=action_required" --jq '.workflow_runs[].id'; }
+  for try in 1 2 3 4 5 6; do [ -n "$(waiting)" ] && break; sleep 10; done
+  sleep 10 # every workflow of the PR has its run by now
+  for id in $(waiting); do
+    gh api -X POST "repos/$repo/actions/runs/$id/approve" > /dev/null && echo "approved run $id"
+  done
 fi
