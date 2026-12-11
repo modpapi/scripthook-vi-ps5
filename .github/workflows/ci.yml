@@ -1,0 +1,98 @@
+# Builds and tests ScriptHook VI for PS5 against the engine in vendor/scripthook-vi. Also called by
+# release.yml, which packages the ELFs the ps5 job uploads.
+#
+#   host     the PS5 unit tests and the runtime dry run on Linux (clang) and Windows (MSVC)
+#   ps5      the console build with ps5-payload-sdk: ScriptHookVI.elf, shvi_loader.elf, sample mod images;
+#            the release packages; and the mod author's path (engine SDK + PS5 add-on -> a `shvi new` project)
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PS5_PAYLOAD_SDK_VERSION: v0.50
+
+jobs:
+  host-linux:
+    name: host tests (Linux, clang)
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Configure
+        run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/host --parallel
+      - name: Test
+        run: ctest --test-dir build/host --output-on-failure
+
+  host-windows:
+    name: host tests (Windows, MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Configure
+        run: cmake -S . -B build/host -A x64
+      - name: Build
+        run: cmake --build build/host --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build/host -C Release --output-on-failure
+
+  ps5:
+    name: ps5 (loader, mod images, packages, SDK add-on)
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+      - name: Host toolchain for ps5-payload-sdk
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip zip
+      - name: Cache ps5-payload-sdk
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.shvi/ps5-payload-sdk
+          key: ps5-payload-sdk-${{ env.PS5_PAYLOAD_SDK_VERSION }}
+      - name: ps5-payload-sdk (the same release `shvi doctor --install-ps5-sdk` fetches)
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.shvi && cd ~/.shvi
+          curl -fsSL -o ps5-payload-sdk.zip \
+            "https://github.com/ps5-payload-dev/sdk/releases/download/$PS5_PAYLOAD_SDK_VERSION/ps5-payload-sdk.zip"
+          rm -rf ps5-payload-sdk && unzip -q ps5-payload-sdk.zip && rm ps5-payload-sdk.zip
+      - run: echo "PS5_PAYLOAD_SDK=$HOME/.shvi/ps5-payload-sdk" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake -S . -B build/ps5 -DCMAKE_TOOLCHAIN_FILE=sdk/cmake/toolchains/ps5.cmake -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/ps5 --parallel
+      - name: Check outputs
+        run: |
+          for f in ScriptHookVI shvi_loader hello_engine menu_demo trainer; do
+            file build/ps5/$f.elf | tee /dev/stderr | grep -q "ELF 64-bit LSB pie executable, x86-64"
+          done
+      - name: Packages (player zip, SDK add-on)
+        run: bash tools/release/package.sh --version "$(tr -d '[:space:]' < version.txt)" --elfs build/ps5 --out dist
+      - name: Mod author's path (engine SDK + PS5 add-on -> a `shvi new` project, ps5 and sim)
+        run: bash tools/release/test-sdk-addon.sh dist/shvi-sdk-ps5-*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps5-elfs
+          path: build/ps5/*.elf
+          if-no-files-found: error

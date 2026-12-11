@@ -1,0 +1,198 @@
+# Publishes a GitHub release when main carries a version that has no release yet, and keeps the next
+# release PR open (release-please). See docs/VERSIONING.md.
+#
+# Nobody bumps versions by hand. release-please reads the conventional commits merged since the last
+# release and keeps a "chore: release vX.Y.Z" PR that bumps version.txt and project(VERSION) in
+# CMakeLists.txt, and adds the "## [X.Y.Z]" section to CHANGELOG.md. Merging that PR is the release: this
+# workflow then runs CI (which also builds a mod against the packaged SDK add-on), packages, tags vX.Y.Z on
+# the merge commit and publishes the release with that changelog section as its notes. A push to main whose
+# version is already released publishes nothing and only refreshes the release PR. Pushing a v* tag by
+# hand, or running the workflow by hand, (re)publishes that version.
+#
+# Assets (names the shvi CLI downloads):
+#   scripthook-vi-<v>-ps5.zip       players: ScriptHookVI.elf + mods/*.elf (shvi install --layer ps5)
+#   shvi-sdk-ps5-<v>.tar.gz / .zip  mod authors: the PS5 add-on, unpacked over shvi-sdk-<engine>
+#   ScriptHookVI.elf, shvi_loader.elf
+#   SHA256SUMS.txt
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.v.outputs.release }}
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version, and whether it is released yet
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          txt="$(tr -d '[:space:]' < version.txt)"
+          cmake="$(sed -nE 's/^project\(scripthook_vi_ps5 VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
+          if [ "$txt" != "$cmake" ]; then
+            echo "::error::versions disagree: version.txt $txt, CMakeLists.txt $cmake" >&2; exit 1
+          fi
+          version="$txt"; tag="v$version"
+          if [ "${{ github.ref_type }}" = tag ] && [ "${{ github.ref_name }}" != "$tag" ]; then
+            echo "::error::tag ${{ github.ref_name }} != version $version" >&2; exit 1
+          fi
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section" >&2; exit 1
+          fi
+          release=true
+          if [ "${{ github.event_name }}" = push ] && [ "${{ github.ref_type }}" = branch ] \
+             && gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            release=false
+            echo "$tag is already released; nothing to do"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: [plan, ci]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: sudo apt-get update && sudo apt-get install -y zip
+      - uses: actions/download-artifact@v4
+        with:
+          name: ps5-elfs
+          path: artifacts/ps5
+      - name: Packages
+        run: |
+          bash tools/release/package.sh --version "$VERSION" --elfs artifacts/ps5 --out dist
+          cp artifacts/ps5/ScriptHookVI.elf artifacts/ps5/shvi_loader.elf dist/
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum scripthook-vi-*-ps5.zip shvi-sdk-ps5-*.tar.gz shvi-sdk-ps5-*.zip ScriptHookVI.elf shvi_loader.elf > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Release notes from CHANGELOG.md
+        run: |
+          engine="$(tr -d '[:space:]' < vendor/scripthook-vi/version.txt)"
+          engine_sha="$(git -C vendor/scripthook-vi rev-parse --short HEAD)"
+          awk -v h="## [$VERSION]" '
+            index($0, h) == 1 { on = 1; next }
+            on && index($0, "## [") == 1 { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "Built on the ScriptHook VI engine **$engine** ([\`$engine_sha\`](https://github.com/modpapi/scripthook-vi/commit/$engine_sha))."
+            echo
+            echo "## Install"
+            echo
+            echo "With the [shvi CLI](https://shvi.lol): \`shvi install --layer ps5 --host <ps5-ip> --mod trainer\`."
+            echo "By hand: follow \`INSTALL.txt\` in the zip, or the"
+            echo "[install guide](https://github.com/${{ github.repository }}/blob/$TAG/README.md#install)."
+            echo
+            echo "| Asset | For |"
+            echo "|---|---|"
+            echo "| \`scripthook-vi-$VERSION-ps5.zip\` | Players: jailbroken PS5, game 01.002.001 (\`ScriptHookVI.elf\` + sample mods) |"
+            echo "| \`shvi-sdk-ps5-$VERSION.tar.gz\` / \`.zip\` | Mod authors: unpack over \`shvi-sdk-$engine\` to build PS5 mods |"
+            echo "| \`ScriptHookVI.elf\`, \`shvi_loader.elf\` | The loader payloads on their own |"
+            echo
+            echo "Story mode only. Stay offline. You need your own legal copy of the game."
+          } >> notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: |
+            dist/scripthook-vi-*-ps5.zip
+            dist/shvi-sdk-ps5-*.tar.gz
+            dist/shvi-sdk-ps5-*.zip
+            dist/ScriptHookVI.elf
+            dist/shvi_loader.elf
+            dist/SHA256SUMS.txt
+            notes.md
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: .
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(dist/scripthook-vi-*-ps5.zip dist/shvi-sdk-ps5-*.tar.gz dist/shvi-sdk-ps5-*.zip
+                 dist/ScriptHookVI.elf dist/shvi_loader.elf dist/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" \
+              --title "ScriptHook VI for PS5 $TAG" --notes-file notes.md --latest
+          fi
+      # release-please does not publish here (skip-github-release), so tell it this release PR is done;
+      # otherwise it refuses to open the next one while a merged PR is still "autorelease: pending".
+      - name: Mark the merged release PR as released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create "autorelease: tagged" --color ededed --force
+          for pr in $(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" \
+                        --jq '.[] | select(any(.labels[]; .name == "autorelease: pending")) | .number'); do
+            gh pr edit "$pr" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+          done
+
+  # Opens or refreshes the "chore: release vX.Y.Z" PR from the commits merged since the last release. Runs
+  # after publish (or when there was nothing to publish), so it always sees the latest release.
+  # Repository settings: allow GitHub Actions to create pull requests. With a RELEASE_PLEASE_TOKEN secret
+  # (fine-grained PAT: contents + pull requests write) the release PR also gets the ci.yml checks, which
+  # PRs opened with the default token do not.
+  release-pr:
+    needs: [plan, publish]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' &&
+      (needs.plan.outputs.release == 'false' || needs.publish.result == 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
