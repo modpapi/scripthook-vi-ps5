@@ -1,0 +1,3 @@
+[submodule "vendor/scripthook-vi"]
+	path = vendor/scripthook-vi
+	url = https://github.com/modpapi/scripthook-vi.git
