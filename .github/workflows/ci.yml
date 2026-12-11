@@ -30,6 +30,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: The engine pin is a release tag
+        run: bash tools/release/engine-version.sh
       - name: Configure
         run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
       - name: Build

@@ -11,7 +11,7 @@ and the changelog, and a maintainer releases by merging the release PR. Nobody e
 | Version | Where | Who changes it |
 |---|---|---|
 | **PS5 release** `X.Y.Z` | `version.txt`, `project(VERSION)` in `CMakeLists.txt` | The release PR only. `release.yml` refuses to publish when they disagree. |
-| **Engine** | the `vendor/scripthook-vi` submodule commit (its `version.txt` is the engine release) | Dependabot's `fix(engine): bump vendor/scripthook-vi ...` PRs, or you |
+| **Engine** | the `vendor/scripthook-vi` submodule, always at an engine release tag `vX.Y.Z` | The `build on engine vX.Y.Z` PRs that `engine-bump.yml` opens, or you |
 | **Plugin ABI** | `SHVI_ABI_MAJOR` / `SHVI_ABI_MINOR` in the engine's `sdk/include/shvi/shvi.h` | The engine repository |
 
 Every release says which engine it was built on: in its notes, and in `PS5_ENGINE_VERSION` inside
@@ -25,11 +25,29 @@ Semantic Versioning; until 1.0.0 a breaking change raises the minor number.
 |---|---|---|---|
 | Players or mod authors must change something (install layout, file names, a PS5 SDK function) | `feat(scope)!: ...` | 0.**Y**.0 | **X**.0.0 |
 | New feature, newly supported game build, new hook or draw path | `feat(scope): ...` | 0.**Y**.0 | X.**Y**.0 |
-| Bug fix, crash fix, a newer engine (submodule bump) | `fix(scope): ...` | 0.Y.**Z** | X.Y.**Z** |
+| Bug fix, crash fix, a newer engine patch release | `fix(scope): ...` | 0.Y.**Z** | X.Y.**Z** |
 | Faster with no behaviour change | `perf(scope): ...` | 0.Y.**Z** | X.Y.**Z** |
 | Docs, tests, refactoring, CI, build scripts | `docs:` `test:` `refactor:` `ci:` `build:` `chore:` | no release | no release |
 
-An engine bump that brings a breaking engine change (a new ABI major) is retitled `feat(engine)!: ...`.
+## The engine pin
+
+The submodule points at an engine release tag and nothing else. Between two engine releases, the engine's
+`version.txt` still names the older one, so a PS5 release built on such a commit would tell mod authors to use
+an engine SDK that lacks what it needs. `tools/release/engine-version.sh` checks the pin against the engine's
+tags; CI and the packaging scripts run it. For a local build against an engine branch, set
+`SHVI_ALLOW_UNRELEASED_ENGINE=1`.
+
+`engine-bump.yml` looks for a newer engine release every six hours (or run it by hand) and opens the PR. Its
+title follows the engine's version change:
+
+| Engine release | PR title | PS5 release |
+|---|---|---|
+| Patch (`0.3.1` to `0.3.2`) | `fix(engine): build on engine v0.3.2` | patch |
+| Minor or major (`0.3.2` to `0.4.0`) | `feat(engine): build on engine v0.4.0` | minor |
+| New plugin ABI major | `feat(engine)!: build on engine v1.0.0` | breaking |
+
+To move the pin by hand: `git -C vendor/scripthook-vi fetch --tags && git -C vendor/scripthook-vi checkout vX.Y.Z`,
+then commit `vendor/scripthook-vi`.
 
 Scopes: `loader` (platforms/ps5/payload), `runtime` (platforms/ps5/runtime), `sdk` (sdk/cmake), `natives`,
 `engine` (the submodule), `tools`, `release`, `deps`. `pr-title.yml` checks the title.
