@@ -7,6 +7,9 @@
 #
 # The title's type is how far the PS5 version moves (docs/VERSIONING.md): fix for an engine patch release,
 # feat for an engine minor or major release, feat! when the plugin ABI major changes.
+#
+# START_CHECKS=1 also starts ci.yml and pr-title.yml on the PR's branch: a PR opened with the workflow's default
+# token starts no workflows, and main requires their checks.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -56,3 +59,8 @@ body="$(mktemp)"
   echo "Merging this leads to a PS5 release built on engine $new. If the engine release needs PS5 changes, push them to this branch."
 } > "$body"
 gh pr create --base main --head "$branch" --title "$title" --body-file "$body"
+if [ -n "${START_CHECKS:-}" ]; then
+  gh workflow run ci.yml --ref "$branch"
+  gh workflow run pr-title.yml --ref "$branch"
+  echo "started ci and pr-title on $branch"
+fi
