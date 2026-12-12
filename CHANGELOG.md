@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/modpapi/scripthook-vi-ps5/compare/v0.2.0...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* **engine:** build on engine v0.5.0 ([#14](https://github.com/modpapi/scripthook-vi-ps5/issues/14)) ([015a038](https://github.com/modpapi/scripthook-vi-ps5/commit/015a0387ce9ac002a697169df20eb07e70c89acf))
+
 ## [0.2.0](https://github.com/modpapi/scripthook-vi-ps5/compare/v0.1.1...v0.2.0) (2026-12-11)
 
 
