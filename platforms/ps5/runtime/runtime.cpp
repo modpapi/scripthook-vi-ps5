@@ -374,7 +374,7 @@ extern "C" void shvi_ps5_runtime_frame_at(std::uint64_t frame_id) {
 // The GPU overlay's bring-up stage (gpu::Overlay::Mode): exported so a debugger can step it live (ps5debug
 // write). SHVI_GPU_MODE overrides the default at build time.
 #ifndef SHVI_GPU_MODE
-#define SHVI_GPU_MODE 4
+#define SHVI_GPU_MODE 0  // DIAG
 #endif
 extern "C" {
 volatile std::uint32_t shvi_ps5_gpu_mode = SHVI_GPU_MODE;
@@ -405,7 +405,7 @@ void GpuOverlayTick() {
             if (!env.gpuMem) g_gpuOverlayNextTry = ~0ull;  // no GPU memory: never available this session
             return;
         }
-        g_gpuOverlayActive.store(true, std::memory_order_release);
+        if (shvi_ps5_gpu_mode != 0) g_gpuOverlayActive.store(true, std::memory_order_release);  // DIAG
     }
     g_gpuOverlay.mode = static_cast<int>(shvi_ps5_gpu_mode);
     std::shared_ptr<const shvi::draw::Frame> f = shvi::draw::List().Front();
@@ -472,6 +472,41 @@ static void shvi_ps5_overlay(void) {
     std::uint64_t wh = *reinterpret_cast<volatile std::uint64_t*>(static_cast<std::uintptr_t>(pr.flip_dims));
     raw.width = static_cast<std::uint32_t>(wh);
     raw.height = static_cast<std::uint32_t>(wh >> 32);
+    {  // DIAG: dump the video-out globals once
+        static bool once = false;
+        if (!once) {
+            once = true;
+            char buf[400];
+            std::size_t k = 0;
+            auto put = [&](const char* t) { while (*t && k < sizeof buf - 1) buf[k++] = *t++; };
+            auto hex = [&](std::uint64_t v) {
+                put("0x");
+                for (int d = 15; d >= 0; --d)
+                    if (k < sizeof buf - 1) buf[k++] = "0123456789abcdef"[(v >> (4 * d)) & 0xF];
+            };
+            put("flip-diag: dims@");
+            hex(pr.flip_dims);
+            put(" words");
+            for (int i = 0; i < 16; ++i) {
+                put(" ");
+                hex(*reinterpret_cast<volatile std::uint32_t*>(static_cast<std::uintptr_t>(pr.flip_dims) + 4 * i));
+            }
+            buf[k] = 0;
+            LogLine(buf);
+            k = 0;
+            put("flip-diag: count ");
+            hex(raw.count);
+            put(" cur ");
+            hex(raw.current);
+            put(" buf0 ");
+            hex(*reinterpret_cast<volatile std::uint64_t*>(static_cast<std::uintptr_t>(pr.flip_buffer_table)));
+            put(" buf1 ");
+            hex(*reinterpret_cast<volatile std::uint64_t*>(
+                static_cast<std::uintptr_t>(pr.flip_buffer_table + SHVI_PS5_FLIP_TABLE_STRIDE)));
+            buf[k] = 0;
+            LogLine(buf);
+        }
+    }
     std::uint32_t n = raw.count < 8 ? raw.count : 8;
     for (std::uint32_t i = 0; i < n; ++i)
         raw.buffers[i] = *reinterpret_cast<volatile std::uint64_t*>(
