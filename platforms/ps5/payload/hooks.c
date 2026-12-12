@@ -501,7 +501,7 @@ shvi_hooks_install(pid_t pid, const shvi_mapped_image *m, const shvi_elf_image *
 
     /* The GPU overlay's texture memory (non-fatal: without it the flip-buffer overlay draws the menu). Only
      * worth it when the script-graphics list resolved. */
-    if (cp.profile.gfx_list && cp.profile.gfx_list_index && cp.profile.native_lock_acquire &&
+    if (0 && cp.profile.gfx_list && cp.profile.gfx_list_index && cp.profile.native_lock_acquire && /* DIAG */
         cp.profile.native_lock_release && cp.profile.txd_lookup) {
         uint64_t got = 0;
         cp.gpu_mem = alloc_gpu_mem(pid, &got);
